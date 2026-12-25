@@ -200,6 +200,7 @@ func (c *Client) NewRequest(method, urlStr string, body any, opts ...RequestOpti
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", c.UserAgent)
 	for _, opt := range opts {
 		opt(req)
 	}
