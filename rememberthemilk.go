@@ -315,7 +315,8 @@ func (r *ErrorResponse) Error() string {
 }
 
 // CheckResponse checks the API response for errors, and returns them if
-// present. A response is considered an error the response contains `stat`="fail".
+// present. A response is considered an error if the response contains `stat`="fail"
+// or if the HTTP status code is outside the 200 range.
 func CheckResponse(r *http.Response) error {
 	// HTTP error 503 - Service Temporarily Unavailable means "Rate limit hit"
 	// See https://www.rememberthemilk.com/services/api/ratelimit.rtm
@@ -355,6 +356,15 @@ func CheckResponse(r *http.Response) error {
 
 		// Re-populate response body because otherwise the caller won't be able to read it
 		r.Body = io.NopCloser(bytes.NewBuffer(data))
+	}
+
+	// Errors raised in front of the API (e.g. by a proxy) don't contain an API error in the body.
+	if r.StatusCode < 200 || r.StatusCode > 299 {
+		return &ErrorResponse{
+			Response: r,
+			Code:     r.StatusCode,
+			Message:  http.StatusText(r.StatusCode),
+		}
 	}
 
 	return nil
