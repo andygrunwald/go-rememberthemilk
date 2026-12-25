@@ -249,6 +249,12 @@ func (c *Client) bareDo(ctx context.Context, caller *http.Client, req *http.Requ
 		default:
 		}
 
+		// The error message of a *url.Error contains the full URL, including the credentials.
+		var urlError *url.Error
+		if errors.As(err, &urlError) {
+			urlError.URL = redactCredentials(urlError.URL)
+		}
+
 		return response, err
 	}
 
@@ -257,6 +263,23 @@ func (c *Client) bareDo(ctx context.Context, caller *http.Client, req *http.Requ
 		defer resp.Body.Close()
 	}
 	return response, err
+}
+
+// redactCredentials replaces the values of all credential parameters in rawURL.
+func redactCredentials(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+
+	params := u.Query()
+	for _, key := range []string{"api_key", "api_sig", "auth_token", "frob"} {
+		if params.Has(key) {
+			params.Set(key, "REDACTED")
+		}
+	}
+	u.RawQuery = params.Encode()
+	return u.String()
 }
 
 // BareDo sends an API request and lets you handle the api response. If an error
